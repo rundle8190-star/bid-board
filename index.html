@@ -29,7 +29,8 @@ h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin: 0; text
 .errors { display: none !important; }
 
 /* 요약: 카드 대신 한 문단 */
-.stats { display: block; font-size: 17px; line-height: 1.7; max-width: 70ch; }
+.stats { display: block; font-size: 17px; line-height: 1.7; }
+.stats p { max-width: 75ch; }
 .stats p { margin: 0; }
 .stats button { all: unset; cursor: pointer; color: var(--fg); font-weight: 600; border-bottom: 2px solid var(--accent-soft); }
 .stats button:hover { border-bottom-color: var(--accent); }
@@ -92,10 +93,33 @@ tr.bidden td { background: color-mix(in srgb, var(--accent-soft) 70%, transparen
 tr.closed td { color: var(--faint); background: transparent; }
 tr.closed td.title, tr.closed td.num b { color: var(--faint); font-weight: 400; }
 footer { color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 90ch; }
-td:has(> a) { white-space: nowrap; }
-td.org { min-width: 150px; max-width: 220px; }
-td.title { min-width: 260px; max-width: 420px; }
-#tbl td:last-child, #tbl td:nth-last-child(2) { min-width: 96px; }
+/* 12/22 런들: 가로 스크롤 없게 열을 묶고, 맨 위 큰 바로가기 */
+.jump { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.jump button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 14px; align-items: center;
+  padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.jump button:hover { border-color: var(--accent); }
+.jump button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.jump button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.jump .ic { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-size: 24px; font-weight: 700; }
+.jump button[aria-current="true"] .ic { background: var(--accent); color: var(--surface); }
+.jump .tx { display: grid; gap: 2px; }
+.jump .tx b { font-size: 18px; font-weight: 700; }
+.jump .tx span { font-size: 14px; color: var(--muted); }
+table { table-layout: auto; }
+th, td { padding: 10px 10px; }
+th.r { text-align: right; }
+td.title { min-width: 240px; max-width: none; }
+td.title a { color: var(--fg); text-decoration: none; font-weight: 600; }
+td.title a:hover { color: var(--link); text-decoration: underline; }
+td.title .sub { margin-top: 4px; font-size: 13px; color: var(--muted); font-weight: 400; }
+td.stack { white-space: nowrap; font-size: 13px; color: var(--muted); line-height: 1.6; }
+td.stack .l { display: inline-block; min-width: 2.6em; color: var(--faint); }
+td.numstack { text-align: right; }
+td.numstack .l { min-width: 0; margin-right: 6px; }
+td.org, td.wide { min-width: 0; max-width: 200px; }
+.scroll { overflow-x: auto; }
+td, .b span { word-break: keep-all; }
 </style>
 
 <div class="wrap">
@@ -197,7 +221,11 @@ function renderStats() {
   const todo = open.filter(r => (r["입찰마감"] || "") > now).sort((a, b) => String(a["입찰마감"]).localeCompare(String(b["입찰마감"])));
   const chk = open.filter(r => BIDS[r["공고번호"]]).length;
   const td = (id) => { const s = S(id); return s ? s.rows.filter(isToday).length : 0; };
-  let h = `<p>개찰 전 참가 가능 공고 <button data-id="bidprice">${open.length}건</button>` + (open.length ? `, 그중 투찰 체크 ${chk}건이에요.` : "이에요.");
+  const td3 = (id) => { const s = S(id); if (!s) return 0; const d = new Date(DATA.today); d.setDate(d.getDate() - 3); return s.rows.filter(r => baseDate(r).slice(0, 10) >= d.toISOString().slice(0, 10)).length; };
+  const J = [["bidprice", "₩", "우리 입찰가", `개찰 전 ${open.length}건`], ["waterproof", '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 2.5c-3.6 4.6-6.5 8.4-6.5 11.8a6.5 6.5 0 0 0 13 0C18.5 10.9 15.6 7.1 12 2.5z"/></svg>', "방수 공고", `금일 ${td("waterproof")} · 3일 ${td3("waterproof")}건`],
+             ["parking", "P", "주차장 공고", `금일 ${td("parking")} · 3일 ${td3("parking")}건`], ["design", "✎", "설계공고", `금일 ${td("design")} · 3일 ${td3("design")}건`]];
+  let jump = `<div class="jump">` + J.filter(j => S(j[0])).map(j => `<button data-id="${j[0]}"${cur && cur.id === j[0] ? ' aria-current="true"' : ""}><span class="ic" aria-hidden="true">${j[1]}</span><span class="tx"><b>${j[2]}</b><span>${j[3]}</span></span></button>`).join("") + `</div>`;
+  let h = jump + `<p>개찰 전 참가 가능 공고 <button data-id="bidprice">${open.length}건</button>` + (open.length ? `, 그중 투찰 체크 ${chk}건이에요.` : "이에요.");
   if (todo.length) h += `<span class="soon">가장 빠른 마감: ${esc(todo[0]["공고명"])} · ${esc(shortDate(todo[0]["입찰마감"]))}</span>`;
   h += `<span class="soon">금일 새 공고: <button data-id="waterproof">방수 ${td("waterproof")}건</button> · <button data-id="parking">주차장 ${td("parking")}건</button> · <button data-id="design">설계 ${td("design")}건</button></span></p>`;
   $("stats").innerHTML = h;
@@ -214,6 +242,7 @@ function route() {
   const id = new URLSearchParams(location.hash.slice(1)).get("t") || "";
   cur = DATA.sections.find(s => s.id === id) || DATA.sections.find(s => s.id === "bidprice") || DATA.sections[0];
   sortKey = null;
+  renderStats();
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.id === "tab-" + cur.id));
   render();
 }
@@ -245,13 +274,42 @@ function render() {
     bl.innerHTML = builders.slice(0, 24).map(b => `<div class="b"><span>${esc(b["건설사"])} · ${b["수주건수"]}건</span><span>${fmt(b["수주금액합계"])}원</span></div>`).join("");
   } else bl.hidden = true;
   const dc = DATE_COL.find(c => cur.columns.includes(c));
-  const cols = cur.columns.filter(c => c !== "링크" && c !== dc && !HIDE.has(c));
-  if (dc) cols.unshift(dc);
-  if (cur.id === "bidprice") cols.unshift("투찰");
-  if (cur.columns.includes("링크")) { const i = cols.findIndex(c => c === "공고명" || c === "사업명"); cols.splice(i + 1, 0, "링크"); }
-  const ni = cols.indexOf("공고번호"); if (ni >= 0) cols.push(cols.splice(ni, 1)[0]);
-  $("tbl").innerHTML = rows.length ? `<thead><tr>${cols.map(c => `<th><button data-k="${esc(c)}">${esc(c)}${sortKey === c ? (sortDir > 0 ? " ▲" : " ▼") : ""}</button></th>`).join("")}</tr></thead><tbody>` +
-    rows.map(r => { const tt = isToday(r), bd = cur.id === "bidprice" && BIDS[r["공고번호"]]; return `<tr class="${tt ? "today" : ""}${bd ? " bidden" : ""}${r["마감"] ? " closed" : ""}">` + cols.map(c => c === "투찰" ? bidCell(r["공고번호"]) : cell(c, r[c], tt)).join("") + "</tr>"; }).join("") + "</tbody>" : "";
+  const has = (c) => cur.columns.includes(c);
+  const title = cur.columns.find(c => c === "공고명" || c === "사업명");
+  const SUBK = ["수요기관","공고기관","발주기관","기관","주공종","계약방법","담당부서","공고번호"];
+  const used = new Set(["링크", ...HIDE]);
+  const G = [];
+  if (cur.id === "bidprice") G.push({ h: "투찰", k: "투찰", bid: true });
+  if (title) { const sub = SUBK.filter(c => has(c) && !HIDE.has(c)); sub.forEach(c => used.add(c)); used.add(title); G.push({ h: title, k: title, title, sub }); }
+  const dates = ["공고일시","게시일시","공고일","투찰시작","입찰마감","개찰일시","최종낙찰일"].filter(has);
+  if (dates.length) { dates.forEach(c => used.add(c)); G.push({ h: "일정", k: dc || dates[0], stack: dates }); }
+  const PAIR = [["기초금액","추천 사정률"],["1순위 확률","통과 확률"],["우리 결과","결과"]];
+  const PH = { "1순위 확률": "확률", "우리 결과": "결과" };
+  cur.columns.forEach(c => {
+    if (used.has(c)) return;
+    const p = PAIR.find(p => p[0] === c && has(p[1]));
+    if (p) { used.add(p[0]); used.add(p[1]); G.push({ h: PH[c] || c, k: c, stack: p }); return; }
+    if (PAIR.some(p => p[1] === c && has(p[0]))) return;
+    used.add(c); G.push({ h: c, k: c, one: c });
+  });
+  const LB = { "공고일시": "공고", "투찰시작": "투찰", "입찰마감": "마감", "개찰일시": "개찰", "게시일시": "게시", "최종낙찰일": "낙찰", "공고일": "공고",
+    "추천 사정률": "사정률", "1순위 확률": "1순위", "통과 확률": "통과", "우리 결과": "우리", "결과": "결과", "기초금액": "기초" };
+  const val = (c, v) => DATE.has(c) ? shortDate(v) : MONEY.has(c) ? fmt(v) : v;
+  const gcell = (g, r, tt) => {
+    if (g.bid) return bidCell(r["공고번호"]);
+    if (g.title) {
+      const t = esc(r[g.title]), l = r["링크"];
+      const sub = g.sub.map(c => r[c]).filter(v => v !== "" && v != null).map(esc).join(" · ");
+      return `<td class="title">${tt ? '<span class="tstar" title="금일분">★</span> ' : ""}${l ? `<a href="${esc(l)}" target="_blank" rel="noopener">${t}</a>` : t}${sub ? `<div class="sub">${sub}</div>` : ""}</td>`;
+    }
+    if (g.stack) {
+      const ln = g.stack.filter(c => r[c] !== "" && r[c] != null).map(c => `<div><span class="l">${esc(LB[c] || c)}</span>${c === "기초금액" ? "" : " "}${esc(val(c, r[c]))}</div>`).join("");
+      return `<td class="stack${g.stack.some(c => MONEY.has(c) || c.includes("확률") || c.includes("사정률")) ? " numstack" : ""}">${ln}</td>`;
+    }
+    return cell(g.one, r[g.one], tt);
+  };
+  $("tbl").innerHTML = rows.length ? `<thead><tr>${G.map(g => `<th${g.stack && g.stack.some(c => MONEY.has(c) || c.includes("확률")) || MONEY.has(g.one) ? ' class="r"' : ""}><button data-k="${esc(g.k)}">${esc(g.h)}${sortKey === g.k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</button></th>`).join("")}</tr></thead><tbody>` +
+    rows.map(r => { const tt = isToday(r), bd = cur.id === "bidprice" && BIDS[r["공고번호"]]; return `<tr class="${tt ? "today" : ""}${bd ? " bidden" : ""}${r["마감"] ? " closed" : ""}">` + G.map(g => gcell(g, r, tt)).join("") + "</tr>"; }).join("") + "</tbody>" : "";
   $("tbl").querySelectorAll("input.bidchk").forEach(x => x.onchange = () => toggleBid(x));
   $("tbl").querySelectorAll("th button").forEach(b => b.onclick = () => {
     const k = b.dataset.k; sortDir = sortKey === k ? -sortDir : 1; sortKey = k; render();
