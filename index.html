@@ -147,7 +147,7 @@ function init() {
     b.className = "tab" + (s.rows.length ? "" : " zero");
     b.role = "tab"; b.id = "tab-" + s.id;
     b.innerHTML = `${esc(s.title)} <span class="n"></span>`;
-    b.onclick = () => { location.hash = s.id; };
+    b.onclick = () => { goTab(s.id); };
     tabs.appendChild(b);
   });
   $("q").addEventListener("input", render);
@@ -201,7 +201,7 @@ function renderStats() {
   if (todo.length) h += `<span class="soon">가장 빠른 마감: ${esc(todo[0]["공고명"])} · ${esc(shortDate(todo[0]["입찰마감"]))}</span>`;
   h += `<span class="soon">금일 새 공고: <button data-id="waterproof">방수 ${td("waterproof")}건</button> · <button data-id="parking">주차장 ${td("parking")}건</button> · <button data-id="design">설계 ${td("design")}건</button></span></p>`;
   $("stats").innerHTML = h;
-  $("stats").querySelectorAll("button").forEach(b => b.onclick = () => { location.hash = b.dataset.id; });
+  $("stats").querySelectorAll("button").forEach(b => b.onclick = () => { goTab(b.dataset.id); });
 }
 function updateTabs() {
   renderStats();
@@ -211,12 +211,13 @@ function updateTabs() {
   });
 }
 function route() {
-  const id = location.hash.slice(1);
+  const id = new URLSearchParams(location.hash.slice(1)).get("t") || "";
   cur = DATA.sections.find(s => s.id === id) || DATA.sections.find(s => s.id === "bidprice") || DATA.sections[0];
   sortKey = null;
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.id === "tab-" + cur.id));
   render();
 }
+function goTab(id) { const p = new URLSearchParams(location.hash.slice(1)); p.set("t", id); location.hash = p.toString(); }
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function render() {
   const q = $("q").value.trim().toLowerCase();
