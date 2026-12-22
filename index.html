@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><link rel="icon" href="favicon.ico"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
 <title>설계공고 및 수주업체 보고</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
@@ -120,12 +120,19 @@ td.numstack .l { min-width: 0; margin-right: 6px; }
 td.org, td.wide { min-width: 0; max-width: 200px; }
 .scroll { overflow-x: auto; }
 td, .b span { word-break: keep-all; }
+header { grid-template-columns: 1fr auto; align-items: end; }
+header h1, header .period { grid-column: 1; }
+.mkurl { grid-column: 2; grid-row: 1 / span 2; align-self: center; font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.mkurl:hover { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 640px) { .mkurl { display: none; } }
 </style>
 
 <div class="wrap">
   <header>
     <h1>설계공고 및 수주업체 보고</h1>
     <div class="period" id="period"></div>
+    <button type="button" id="mkurl" class="mkurl">바탕화면 바로가기 받기</button>
   </header>
   <div class="errors" id="errors" hidden></div>
   <section class="stats" id="stats" aria-label="기간 내 주요 건수"></section>
@@ -245,6 +252,12 @@ function route() {
   renderStats();
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.id === "tab-" + cur.id));
   render();
+}
+function mkUrl() {
+  const k = new URLSearchParams(location.hash.slice(1)).get("k"), base = location.origin + location.pathname;
+  const txt = "[InternetShortcut]\r\nURL=" + base + "#k=" + k + "\r\nIconFile=" + base + "favicon.ico\r\nIconIndex=0\r\n";
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "application/octet-stream" }));
+  a.download = "입찰 공고 보드.url"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function goTab(id) { const p = new URLSearchParams(location.hash.slice(1)); p.set("t", id); location.hash = p.toString(); }
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
@@ -402,6 +415,7 @@ async function boot() {
     DATA = p.data; FS = { project: p.project, col: p.col };
   } catch (e) { return msg("보드를 열지 못했어요. 링크가 맞는지 확인해 주세요."); }
   init();
+  $("mkurl").onclick = mkUrl;
   loadBids(); setInterval(loadBids, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) loadBids(); });
 }
