@@ -1,0 +1,10 @@
+name: probe
+on: push
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfoCnstwk02 https://www.g2b.go.kr/ https://data.ex.co.kr/; do
+            curl -s -o /dev/null -m 20 -w "$u %{http_code}\n" "$u" || echo "$u FAIL"
+          done
